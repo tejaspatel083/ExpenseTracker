@@ -273,104 +273,65 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
 
   const donutSlices = pillarSlices.filter(p => p.planned > 0 || totalAlloc === 0);
 
-  // Bank & Payment Accounts Calculation: Inflow (Paychecks) vs Outflow (Expenses)
-  const accountBreakdown = useMemo(() => {
-    // Current month transactions for Tejas
-    const monthTx = transactions.filter(t => t.date.startsWith(selectedMonth) && t.user === 'Tejas');
-    const totalMonthSpent = monthTx.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-
-    const getBankStyle = (acc: string) => {
-      const a = acc.toLowerCase();
-      if (a.includes('rbc')) {
-        return {
-          brand: 'RBC Royal Bank',
-          type: 'Chequing Account',
-          bgLight: 'bg-blue-50/70 dark:bg-blue-950/20',
-          border: 'border-blue-200/70 dark:border-blue-900/50',
-          badge: 'bg-blue-100/90 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border-blue-200/60 dark:border-blue-800',
-          iconColor: 'text-blue-600 dark:text-blue-400',
-          barColor: 'bg-blue-500'
-        };
-      }
-      if (a.includes('td')) {
-        return {
-          brand: 'TD Bank',
-          type: 'Chequing Account',
-          bgLight: 'bg-emerald-50/70 dark:bg-emerald-950/20',
-          border: 'border-emerald-200/70 dark:border-emerald-900/50',
-          badge: 'bg-emerald-100/90 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800',
-          iconColor: 'text-emerald-600 dark:text-emerald-400',
-          barColor: 'bg-emerald-500'
-        };
-      }
-      if (a.includes('credit')) {
-        return {
-          brand: 'Scotiabank',
-          type: 'Credit Card',
-          bgLight: 'bg-purple-50/70 dark:bg-purple-950/20',
-          border: 'border-purple-200/70 dark:border-purple-900/50',
-          badge: 'bg-purple-100/90 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border-purple-200/60 dark:border-purple-800',
-          iconColor: 'text-purple-600 dark:text-purple-400',
-          barColor: 'bg-purple-500'
-        };
-      }
-      // Scotiabank chequing or default
-      return {
-        brand: 'Scotiabank',
-        type: 'Chequing Account',
-        bgLight: 'bg-red-50/70 dark:bg-red-950/20',
-        border: 'border-red-200/70 dark:border-red-900/50',
-        badge: 'bg-red-100/90 dark:bg-red-900/40 text-red-700 dark:text-red-300 border-red-200/60 dark:border-red-800',
-        iconColor: 'text-red-600 dark:text-red-400',
-        barColor: 'bg-red-500'
-      };
+  // 1. Salary & Income Accounts Calculation
+  const salaryBreakdown = useMemo(() => {
+    const items = activePaychecks.map((p, idx) => ({
+      id: p.id,
+      label: p.label,
+      account: p.account || (idx % 2 === 0 ? 'TD checquing account' : 'Scotiabank checquing account'),
+      amount: Number(p.amount) || 0
+    }));
+    const totalSalary = items.reduce((sum, item) => sum + item.amount, 0);
+    return {
+      items,
+      totalSalary: Math.round(totalSalary * 100) / 100
     };
+  }, [activePaychecks]);
 
-    const list = [...ACCOUNT_OPTIONS] as string[];
+  // 2. Expenses Bank-Wise Calculation (Total expense only from accounts)
+  const expenseBankWise = useMemo(() => {
+    const monthTx = transactions.filter(t => t.date.startsWith(selectedMonth) && t.user === 'Tejas');
+    const map = new Map<string, { total: number; count: number }>();
+
+    // Seed standard accounts
+    ACCOUNT_OPTIONS.forEach(acc => {
+      map.set(acc, { total: 0, count: 0 });
+    });
+
     monthTx.forEach(t => {
-      if (t.account && !list.includes(t.account)) list.push(t.account);
-    });
-    activePaychecks.forEach(p => {
-      if (p.account && !list.includes(p.account)) list.push(p.account);
-    });
-
-    const accountsData = list.map(accName => {
-      // Inflow from paychecks directed to this account
-      const checksForAcc = activePaychecks.filter(
-        (p, idx) => (p.account || (idx % 2 === 0 ? 'TD checquing account' : 'Scotiabank checquing account')) === accName
-      );
-      const incomeInflow = checksForAcc.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-
-      // Outflow from transactions using this account
-      const txsForAcc = monthTx.filter(t => (t.account || 'Scotiabank Credit card') === accName);
-      const expenseOutflow = txsForAcc.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-
-      const netBalance = Math.round((incomeInflow - expenseOutflow) * 100) / 100;
-      const pctOfTotal = totalMonthSpent > 0 ? (expenseOutflow / totalMonthSpent) * 100 : 0;
-
-      return {
-        account: accName,
-        income: Math.round(incomeInflow * 100) / 100,
-        expense: Math.round(expenseOutflow * 100) / 100,
-        net: netBalance,
-        txCount: txsForAcc.length,
-        paycheckCount: checksForAcc.length,
-        pctOfTotal: Math.round(pctOfTotal * 10) / 10,
-        styles: getBankStyle(accName)
-      };
+      const acc = t.account || 'Scotiabank Credit card';
+      const cur = map.get(acc) || { total: 0, count: 0 };
+      map.set(acc, {
+        total: Math.round((cur.total + (Number(t.amount) || 0)) * 100) / 100,
+        count: cur.count + 1
+      });
     });
 
-    const totalIncome = accountsData.reduce((s, a) => s + a.income, 0);
-    const totalExpenses = accountsData.reduce((s, a) => s + a.expense, 0);
-    const totalNet = Math.round((totalIncome - totalExpenses) * 100) / 100;
+    // Only display accounts that have transactions/expenses
+    const activeAccounts = Array.from(map.entries())
+      .map(([account, data]) => ({
+        account,
+        amount: data.total,
+        txCount: data.count
+      }))
+      .filter(a => a.amount > 0 || a.txCount > 0);
+
+    const displayAccounts = activeAccounts.length > 0 ? activeAccounts : ACCOUNT_OPTIONS.map(acc => ({
+      account: acc,
+      amount: 0,
+      txCount: 0
+    }));
+
+    const totalExpenses = displayAccounts.reduce((sum, a) => sum + a.amount, 0);
 
     return {
-      accounts: accountsData,
-      totalIncome: Math.round(totalIncome * 100) / 100,
-      totalExpenses: Math.round(totalExpenses * 100) / 100,
-      totalNet
+      accounts: displayAccounts,
+      totalExpenses: Math.round(totalExpenses * 100) / 100
     };
-  }, [transactions, activePaychecks, selectedMonth]);
+  }, [transactions, selectedMonth]);
+
+  // 3. Saved (Total Income - Total Expenses)
+  const totalSaved = Math.round((salaryBreakdown.totalSalary - expenseBankWise.totalExpenses) * 100) / 100;
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -707,117 +668,135 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
         </div>
       </div>
 
-      {/* Bank & Payment Accounts Breakdown */}
+      {/* Bank & Payment Accounts Summary */}
       <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+        {/* Header */}
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
               <Landmark className="w-4 h-4 text-emerald-500" />
-              <span>Bank & Payment Accounts Breakdown</span>
+              <span>Bank & Payment Accounts Summary</span>
             </h3>
             <p className="text-xs text-slate-400">
-              Income deposits, spending outflows, and net flow by bank account for this month.
+              Salary deposit accounts, bank-wise expenses, and net savings.
             </p>
           </div>
-
-          {/* Quick Grand Total Summary Pill */}
-          <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-200/70 dark:border-slate-700/60 text-xs">
-            <span className="text-slate-500 dark:text-slate-400 font-medium">All Accounts:</span>
-            <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-              +{fmt(accountBreakdown.totalIncome)} In
-            </span>
-            <span className="text-slate-300 dark:text-slate-600">•</span>
-            <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-              -{fmt(accountBreakdown.totalExpenses)} Out
-            </span>
-            <span className="text-slate-300 dark:text-slate-600">•</span>
-            <span className={`font-mono font-bold ${accountBreakdown.totalNet >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-              Net {accountBreakdown.totalNet >= 0 ? '+' : ''}{fmt(accountBreakdown.totalNet)}
-            </span>
-          </div>
+          <button
+            onClick={onOpenMonthlySetup}
+            className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
+          >
+            Change Accounts
+          </button>
         </div>
 
-        {/* 4 Bank Accounts Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {accountBreakdown.accounts.map(acc => {
-            const isCreditCard = acc.account.toLowerCase().includes('credit');
-            return (
-              <div
-                key={acc.account}
-                className={`p-3.5 rounded-2xl border transition-all ${acc.styles.bgLight} ${acc.styles.border} flex flex-col justify-between space-y-3`}
-              >
-                {/* Account Header */}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <span className="font-extrabold text-xs text-slate-900 dark:text-white truncate block">
-                      {acc.account}
+        {/* 2-Column Grid: Left = Salary Accounts, Right = Expenses Bank-Wise */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          
+          {/* 1. Salary / Income Accounts */}
+          <div className="bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/40 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-extrabold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
+                <ArrowDownRight className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Salary & Income Accounts</span>
+              </span>
+              <span className="font-mono text-xs font-black text-emerald-700 dark:text-emerald-300">
+                Total: {fmt(salaryBreakdown.totalSalary)}
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              {salaryBreakdown.items.map((item, idx) => (
+                <div
+                  key={item.id}
+                  className="bg-white/90 dark:bg-slate-900/80 p-2.5 rounded-xl border border-emerald-100 dark:border-emerald-950/60 flex items-center justify-between text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 text-[10px] font-black flex items-center justify-center shrink-0">
+                      {idx + 1}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-medium">
-                      {acc.styles.type}
-                    </span>
+                    <div className="truncate">
+                      <span className="font-bold text-slate-900 dark:text-white block truncate">
+                        Salary-{idx + 1} account
+                      </span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate block">
+                        {item.account}
+                      </span>
+                    </div>
                   </div>
-                  <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md border shrink-0 ${acc.styles.badge}`}>
-                    {acc.styles.brand}
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-xs shrink-0">
+                    +{fmt(item.amount)}
                   </span>
                 </div>
+              ))}
+            </div>
+          </div>
 
-                {/* Inflow & Outflow Numbers */}
-                <div className="space-y-1.5 bg-white/70 dark:bg-slate-900/60 p-2.5 rounded-xl border border-slate-200/50 dark:border-slate-800/50 text-xs">
-                  {/* Income Inflow */}
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                      <ArrowDownRight className="w-3 h-3 text-emerald-500" />
-                      <span>Income In:</span>
-                    </span>
-                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      +{fmt(acc.income)}
-                    </span>
+          {/* 2. Expenses Bank-Wise */}
+          <div className="bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-900/40 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-extrabold text-rose-800 dark:text-rose-300 uppercase tracking-wider flex items-center gap-1.5">
+                <ArrowUpRight className="w-3.5 h-3.5 text-rose-500" />
+                <span>Expenses Bank-Wise</span>
+              </span>
+              <span className="font-mono text-xs font-black text-rose-700 dark:text-rose-300">
+                Total: {fmt(expenseBankWise.totalExpenses)}
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              {expenseBankWise.accounts.map(acc => (
+                <div
+                  key={acc.account}
+                  className="bg-white/90 dark:bg-slate-900/80 p-2.5 rounded-xl border border-rose-100 dark:border-rose-950/60 flex items-center justify-between text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                    <div className="truncate">
+                      <span className="font-bold text-slate-900 dark:text-white block truncate">
+                        {acc.account}
+                      </span>
+                      <span className="text-[10px] text-slate-400">
+                        {acc.txCount} {acc.txCount === 1 ? 'expense' : 'expenses'}
+                      </span>
+                    </div>
                   </div>
-
-                  {/* Expense Outflow */}
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                      <ArrowUpRight className="w-3 h-3 text-rose-500" />
-                      <span>Expenses Out:</span>
-                    </span>
-                    <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
-                      -{fmt(acc.expense)}
-                    </span>
-                  </div>
-
-                  {/* Net Balance */}
-                  <div className="pt-1 border-t border-slate-200/50 dark:border-slate-800/60 flex items-center justify-between font-bold">
-                    <span className="text-[11px] text-slate-700 dark:text-slate-300">
-                      {isCreditCard ? 'CC Balance:' : 'Net Flow:'}
-                    </span>
-                    <span className={`font-mono text-xs ${
-                      isCreditCard
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : acc.net >= 0
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-rose-600 dark:text-rose-400'
-                    }`}>
-                      {isCreditCard ? `-${fmt(acc.expense)}` : `${acc.net >= 0 ? '+' : ''}${fmt(acc.net)}`}
+                  <div className="text-right shrink-0">
+                    <span className="text-[10px] text-slate-400 block font-normal">Total:</span>
+                    <span className="font-mono font-bold text-rose-600 dark:text-rose-400 text-xs">
+                      {fmt(acc.amount)}
                     </span>
                   </div>
                 </div>
+              ))}
+            </div>
+          </div>
 
-                {/* Progress bar of total expenses and transaction count */}
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[10px] text-slate-400">
-                    <span>{acc.txCount} {acc.txCount === 1 ? 'expense' : 'expenses'}</span>
-                    <span>{acc.pctOfTotal}% of total spend</span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-slate-200/70 dark:bg-slate-700/70 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${acc.styles.barColor}`}
-                      style={{ width: `${Math.min(acc.pctOfTotal, 100)}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+        </div>
+
+        {/* 3. Bottom Saved Highlight Banner */}
+        <div className="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center font-bold shadow-xs">
+              <PiggyBank className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white block">
+                Saved (Income − Expenses)
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {fmt(salaryBreakdown.totalSalary)} income − {fmt(expenseBankWise.totalExpenses)} expenses
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-end sm:self-auto">
+            <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
+              Saved :
+            </span>
+            <span className="font-mono text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 bg-white dark:bg-slate-900 px-3 py-1 rounded-xl border border-emerald-200 dark:border-emerald-800 shadow-xs">
+              {fmt(totalSaved)}
+            </span>
+          </div>
         </div>
       </div>
 
