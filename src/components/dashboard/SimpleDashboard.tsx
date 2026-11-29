@@ -169,7 +169,7 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
   const monthName = monthNames[parseInt(monthNum, 10) - 1] || selectedMonth;
 
   const fmt = (v: number) =>
-    new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 }).format(v);
+    new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(v);
 
   // Paychecks for this month (Tejas)
   const activePaychecks = getPaychecksForMonth(selectedMonth, 'Tejas');

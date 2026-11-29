@@ -153,7 +153,7 @@ export const MonthlySetupModal: React.FC<MonthlySetupModalProps> = ({
   };
 
   const fmt = (v: number) =>
-    new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 }).format(v);
+    new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(v);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
