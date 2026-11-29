@@ -43,6 +43,15 @@ export interface UserIncomeSettings {
   defaultPaycheckAmount: number;
 }
 
+export const ACCOUNT_OPTIONS = [
+  'Scotiabank Credit card',
+  'TD checquing account',
+  'RBC cheqing',
+  'Scotiabank chequing account'
+] as const;
+
+export type AccountOption = typeof ACCOUNT_OPTIONS[number];
+
 export interface SimpleTransaction {
   id: string;
   date: string; // YYYY-MM-DD
@@ -50,6 +59,7 @@ export interface SimpleTransaction {
   category: string;
   amount: number;
   user: UserProfileName;
+  account?: AccountOption | string;
 }
 
 export interface MonthSummaryStats {
@@ -100,10 +110,40 @@ export type StandardCategory = typeof STANDARD_CATEGORIES[number];
 
 export const DEFAULT_CATEGORIES: { name: string; nature: CategoryNature; defaultPlanned: Record<UserProfileName, number> }[] = [
   { name: 'Rent', nature: 'expense', defaultPlanned: { Tejas: 1400 } },
-  { name: 'Fix bills', nature: 'expense', defaultPlanned: { Tejas: 150 } },
+  { name: 'Fix bills', nature: 'expense', defaultPlanned: { Tejas: 200 } },
   { name: 'Personal expenses', nature: 'expense', defaultPlanned: { Tejas: 325 } },
   { name: 'Sent Honey', nature: 'expense', defaultPlanned: { Tejas: 0 } },
   { name: 'TFSA', nature: 'investment', defaultPlanned: { Tejas: 650 } },
   { name: 'Personal savings', nature: 'savings', defaultPlanned: { Tejas: 200 } },
   { name: 'Miscellaneous', nature: 'expense', defaultPlanned: { Tejas: 0 } }
 ];
+
+export const normalizeCategoryName = (cat: string): StandardCategory => {
+  const lower = (cat || '').trim().toLowerCase();
+  if (
+    lower === 'bills' ||
+    lower === 'fixed bills' ||
+    lower === 'fixed bill' ||
+    lower === 'fix bill' ||
+    lower === 'fix bills' ||
+    lower === 'core fixed bills'
+  ) {
+    return 'Fix bills';
+  }
+  if (lower === 'personal' || lower === 'personal expenses' || lower === 'personal expense' || lower === 'discretionary') {
+    return 'Personal expenses';
+  }
+  if (lower === 'savings' || lower === 'personal savings' || lower === 'saving' || lower === 'personal saving') {
+    return 'Personal savings';
+  }
+  if (lower === 'investment' || lower === 'investments' || lower === 'tfsa') {
+    return 'TFSA';
+  }
+  if (lower.includes('honey')) {
+    return 'Sent Honey';
+  }
+  if (lower === 'rent') {
+    return 'Rent';
+  }
+  return 'Miscellaneous';
+};

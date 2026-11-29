@@ -62,7 +62,7 @@ export const MonthlySetupModal: React.FC<MonthlySetupModalProps> = ({
     // Default allocations (Tejas)
     return [
       { category: 'Rent', plannedAmount: '1400', nature: 'expense' },
-      { category: 'Fix bills', plannedAmount: '150', nature: 'expense' },
+      { category: 'Fix bills', plannedAmount: '200', nature: 'expense' },
       { category: 'Personal expenses', plannedAmount: '325', nature: 'expense' },
       { category: 'Sent Honey', plannedAmount: '0', nature: 'expense' },
       { category: 'TFSA', plannedAmount: '650', nature: 'investment' },

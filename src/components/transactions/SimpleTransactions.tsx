@@ -1,13 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import { useFinance } from '../../context/FinanceContext';
-import { SimpleTransaction, STANDARD_CATEGORIES } from '../../types';
+import { SimpleTransaction, STANDARD_CATEGORIES, ACCOUNT_OPTIONS, AccountOption } from '../../types';
 import {
   Search,
   Plus,
   Edit2,
   Trash2,
   Calendar,
-  Layers
+  Layers,
+  CreditCard
 } from 'lucide-react';
 import { AddExpenseModal } from '../modals/AddExpenseModal';
 
@@ -32,6 +33,7 @@ export const SimpleTransactions: React.FC<SimpleTransactionsProps> = ({
 
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [accountFilter, setAccountFilter] = useState<string>('all');
   const [monthYearFilter, setMonthYearFilter] = useState<string>('all');
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -102,19 +104,22 @@ export const SimpleTransactions: React.FC<SimpleTransactionsProps> = ({
       if (monthYearFilter !== 'all' && !t.date.startsWith(monthYearFilter)) return false;
       // Category filter
       if (categoryFilter !== 'all' && t.category !== categoryFilter) return false;
+      // Account filter
+      if (accountFilter !== 'all' && (t.account || 'Scotiabank Credit card') !== accountFilter) return false;
       // Search term
       if (searchTerm.trim()) {
         const q = searchTerm.toLowerCase();
         return (
           t.description.toLowerCase().includes(q) ||
           t.category.toLowerCase().includes(q) ||
+          (t.account && t.account.toLowerCase().includes(q)) ||
           t.amount.toString().includes(q) ||
           t.date.includes(q)
         );
       }
       return true;
     }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [transactions, monthYearFilter, categoryFilter, searchTerm]);
+  }, [transactions, monthYearFilter, categoryFilter, accountFilter, searchTerm]);
 
   // Group filtered transactions by Year & Month
   const groupedByMonth = useMemo(() => {
@@ -187,18 +192,18 @@ export const SimpleTransactions: React.FC<SimpleTransactionsProps> = ({
         </button>
       </div>
 
-      {/* Filter Bar: Search, Month/Year Dropdown, Category Dropdown */}
+      {/* Filter Bar: Search, Month/Year Dropdown, Category Dropdown, Account Dropdown */}
       <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
           
           {/* Search */}
-          <div className="sm:col-span-2 relative">
+          <div className="lg:col-span-2 relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search expenses..."
+              placeholder="Search expenses, accounts..."
               className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-emerald-500"
             />
           </div>
@@ -229,6 +234,20 @@ export const SimpleTransactions: React.FC<SimpleTransactionsProps> = ({
               <option value="all">All Categories</option>
               {availableCategories.map(c => (
                 <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Account Filter Dropdown */}
+          <div>
+            <select
+              value={accountFilter}
+              onChange={(e) => setAccountFilter(e.target.value)}
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-800 dark:text-slate-200 font-medium focus:outline-none"
+            >
+              <option value="all">All Accounts</option>
+              {ACCOUNT_OPTIONS.map(acc => (
+                <option key={acc} value={acc}>{acc}</option>
               ))}
             </select>
           </div>
@@ -330,6 +349,11 @@ export const SimpleTransactions: React.FC<SimpleTransactionsProps> = ({
                           <span>•</span>
                           <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 font-medium text-slate-700 dark:text-slate-300">
                             {tx.category}
+                          </span>
+                          <span>•</span>
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 font-medium text-slate-600 dark:text-slate-400 text-[10px]">
+                            <CreditCard className="w-2.5 h-2.5 text-emerald-500" />
+                            {tx.account || 'Scotiabank Credit card'}
                           </span>
                         </div>
                       </div>

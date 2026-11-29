@@ -44,8 +44,12 @@ create table if not exists public.simple_transactions (
   category text not null,
   amount numeric(12, 2) not null check (amount >= 0),
   user_name text not null,
+  account text,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
+
+-- Backward-compatible column addition for existing deployments
+alter table public.simple_transactions add column if not exists account text;
 
 -- 5. Paychecks (Bi-weekly Thursday paydays & variable amounts)
 create table if not exists public.paychecks (

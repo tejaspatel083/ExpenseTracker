@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useFinance } from '../../context/FinanceContext';
 import { useAuth } from '../../context/AuthContext';
-import { SimpleTransaction, UserProfileName, STANDARD_CATEGORIES } from '../../types';
-import { X, DollarSign, Calendar, Tag, User } from 'lucide-react';
+import { SimpleTransaction, UserProfileName, STANDARD_CATEGORIES, ACCOUNT_OPTIONS, AccountOption } from '../../types';
+import { X, DollarSign, Calendar, Tag, User, CreditCard } from 'lucide-react';
 
 interface AddExpenseModalProps {
   isOpen: boolean;
@@ -21,6 +21,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<string>('Personal expenses');
+  const [account, setAccount] = useState<AccountOption>('Scotiabank Credit card');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const user: UserProfileName = 'Tejas';
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -33,11 +34,13 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
       setAmount(transactionToEdit.amount.toString());
       setDescription(transactionToEdit.description);
       setCategory(transactionToEdit.category);
+      setAccount((transactionToEdit.account as AccountOption) || 'Scotiabank Credit card');
       setDate(transactionToEdit.date);
     } else {
       setAmount('');
       setDescription('');
       setCategory('Personal expenses');
+      setAccount('Scotiabank Credit card');
       setDate(new Date().toISOString().split('T')[0]);
     }
   }, [transactionToEdit, isOpen]);
@@ -62,6 +65,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
         amount: parsedAmount,
         description: description.trim(),
         category,
+        account,
         date,
         user
       });
@@ -70,6 +74,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
         amount: parsedAmount,
         description: description.trim(),
         category,
+        account,
         date,
         user
       });
@@ -167,6 +172,26 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 onChange={(e) => setDate(e.target.value)}
                 className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
+            </div>
+          </div>
+
+          {/* Paid From Account */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
+              <span>Paid From Account</span>
+              <span className="text-[10px] text-slate-400 font-normal">Payment Source</span>
+            </label>
+            <div className="relative">
+              <CreditCard className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <select
+                value={account}
+                onChange={(e) => setAccount(e.target.value as AccountOption)}
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+              >
+                {ACCOUNT_OPTIONS.map(acc => (
+                  <option key={acc} value={acc}>{acc}</option>
+                ))}
+              </select>
             </div>
           </div>
 

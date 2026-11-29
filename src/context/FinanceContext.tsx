@@ -10,7 +10,8 @@ import {
   MonthlyHistoryRow,
   DEFAULT_CATEGORIES,
   PaycheckEntry,
-  UserIncomeSettings
+  UserIncomeSettings,
+  normalizeCategoryName
 } from '../types';
 import {
   SEED_INCOMES,
@@ -73,6 +74,37 @@ function safeJsonParse<T>(key: string, fallback: T): T {
   }
 }
 
+// Ensures strictly 1 Fix bills entry with $200 limit and cleans legacy categories
+function sanitizeAllocations(list: CategoryAllocation[]): CategoryAllocation[] {
+  const map = new Map<string, CategoryAllocation>();
+  list.forEach(item => {
+    const normCat = normalizeCategoryName(item.category);
+    const key = `${item.month}_${item.user}_${normCat}`;
+    let planned = Number(item.plannedAmount) || 0;
+    // Fix bills is strictly $200 limit as requested
+    if (normCat === 'Fix bills' && (planned === 150 || planned <= 0)) {
+      planned = 200;
+    }
+    if (map.has(key)) {
+      const existing = map.get(key)!;
+      const mergedPlanned = normCat === 'Fix bills' ? 200 : Math.max(existing.plannedAmount, planned);
+      map.set(key, { ...existing, category: normCat, plannedAmount: mergedPlanned });
+    } else {
+      map.set(key, { ...item, category: normCat, plannedAmount: planned });
+    }
+  });
+  return Array.from(map.values());
+}
+
+// Ensures all transactions have normalized categories and a valid account
+function sanitizeTransactions(list: SimpleTransaction[]): SimpleTransaction[] {
+  return list.map(t => ({
+    ...t,
+    category: normalizeCategoryName(t.category),
+    account: t.account || 'Scotiabank Credit card'
+  }));
+}
+
 export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isSupabaseConnected } = useAuth();
   const [selectedMonth, setSelectedMonth] = useState<string>('2026-11');
@@ -83,11 +115,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const [allocations, setAllocations] = useState<CategoryAllocation[]>(() =>
-    safeJsonParse(`${LS_KEY}allocations`, SEED_ALLOCATIONS)
+    sanitizeAllocations(safeJsonParse(`${LS_KEY}allocations`, SEED_ALLOCATIONS))
   );
 
   const [transactions, setTransactions] = useState<SimpleTransaction[]>(() =>
-    safeJsonParse(`${LS_KEY}transactions`, SEED_TRANSACTIONS)
+    sanitizeTransactions(safeJsonParse(`${LS_KEY}transactions`, SEED_TRANSACTIONS))
   );
 
   const [paychecks, setPaychecks] = useState<PaycheckEntry[]>(() =>
@@ -196,14 +228,14 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       id: `alloc-${month}-${user}-${idx}-${Date.now()}`,
       month,
       user,
-      category: item.category,
+      category: normalizeCategoryName(item.category),
       plannedAmount: Number(item.plannedAmount) || 0,
       nature: item.nature
     }));
 
     setAllocations(prev => {
       const rest = prev.filter(a => !(a.month === month && a.user === user));
-      return [...rest, ...formatted];
+      return sanitizeAllocations([...rest, ...formatted]);
     });
 
     const supabase = getSupabase();
@@ -228,6 +260,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const addTransaction = async (tx: Omit<SimpleTransaction, 'id'>) => {
     const newTx: SimpleTransaction = {
       ...tx,
+      category: normalizeCategoryName(tx.category),
+      account: tx.account || 'Scotiabank Credit card',
       id: `tx-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
       amount: Number(tx.amount) || 0
     };
@@ -243,30 +277,56 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           description: newTx.description,
           category: newTx.category,
           amount: newTx.amount,
-          user_name: newTx.user
+          user_name: newTx.user,
+          account: newTx.account
         });
-      } catch (e) {
-        console.error('Supabase error inserting transaction:', e);
+      } catch (e: any) {
+        // Fallback without account column if table schema not updated yet in Supabase
+        try {
+          await supabase.from('simple_transactions').insert({
+            id: newTx.id,
+            date: newTx.date,
+            description: newTx.description,
+            category: newTx.category,
+            amount: newTx.amount,
+            user_name: newTx.user
+          });
+        } catch (err) {
+          console.error('Supabase error inserting transaction:', err);
+        }
       }
     }
   };
 
   // Update transaction
   const updateTransaction = async (id: string, updates: Partial<SimpleTransaction>) => {
-    setTransactions(prev => prev.map(t => (t.id === id ? { ...t, ...updates } : t)));
+    const cleanUpdates: Partial<SimpleTransaction> = {
+      ...updates,
+      ...(updates.category && { category: normalizeCategoryName(updates.category) })
+    };
+
+    setTransactions(prev => prev.map(t => (t.id === id ? { ...t, ...cleanUpdates } : t)));
 
     const supabase = getSupabase();
     if (supabase && isSupabaseConnected) {
+      const payload: Record<string, any> = {};
+      if (cleanUpdates.date) payload.date = cleanUpdates.date;
+      if (cleanUpdates.description) payload.description = cleanUpdates.description;
+      if (cleanUpdates.category) payload.category = cleanUpdates.category;
+      if (cleanUpdates.amount !== undefined) payload.amount = Number(cleanUpdates.amount);
+      if (cleanUpdates.user) payload.user_name = cleanUpdates.user;
+      if (cleanUpdates.account) payload.account = cleanUpdates.account;
+
       try {
-        await supabase.from('simple_transactions').update({
-          ...(updates.date && { date: updates.date }),
-          ...(updates.description && { description: updates.description }),
-          ...(updates.category && { category: updates.category }),
-          ...(updates.amount !== undefined && { amount: Number(updates.amount) }),
-          ...(updates.user && { user_name: updates.user })
-        }).eq('id', id);
-      } catch (e) {
-        console.error('Supabase error updating transaction:', e);
+        await supabase.from('simple_transactions').update(payload).eq('id', id);
+      } catch (e: any) {
+        // Fallback without account
+        delete payload.account;
+        try {
+          await supabase.from('simple_transactions').update(payload).eq('id', id);
+        } catch (err) {
+          console.error('Supabase error updating transaction:', err);
+        }
       }
     }
   };
@@ -336,7 +396,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
   };
 
-  // Calculate Category Statuses
+  // Calculate Category Statuses (ensures strictly single Fix bills with $200 limit)
   const getCategoryStatuses = (month: string = selectedMonth, _scope: UserViewScope = selectedScope): CategoryStatus[] => {
     const monthAllocs = allocations.filter(a => a.month === month && a.user === 'Tejas');
     const monthTx = transactions.filter(t => t.date.startsWith(month) && t.user === 'Tejas');
@@ -344,20 +404,26 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const categoryMap: Record<string, { planned: number; spent: number; nature: 'expense' | 'investment' | 'savings' }> = {};
 
     monthAllocs.forEach(a => {
-      if (!categoryMap[a.category]) {
-        categoryMap[a.category] = { planned: 0, spent: 0, nature: a.nature };
+      const normCat = normalizeCategoryName(a.category);
+      if (!categoryMap[normCat]) {
+        categoryMap[normCat] = { planned: 0, spent: 0, nature: a.nature };
       }
-      categoryMap[a.category].planned += Number(a.plannedAmount) || 0;
-      categoryMap[a.category].nature = a.nature;
+      let planned = Number(a.plannedAmount) || 0;
+      if (normCat === 'Fix bills' && (planned === 150 || planned <= 0)) {
+        planned = 200;
+      }
+      categoryMap[normCat].planned = normCat === 'Fix bills' ? 200 : Math.max(categoryMap[normCat].planned, planned);
+      categoryMap[normCat].nature = a.nature;
     });
 
     monthTx.forEach(t => {
-      if (!categoryMap[t.category]) {
-        const catLower = t.category.toLowerCase();
+      const normCat = normalizeCategoryName(t.category);
+      if (!categoryMap[normCat]) {
+        const catLower = normCat.toLowerCase();
         const nature = catLower === 'investment' || catLower === 'tfsa' ? 'investment' : catLower.includes('saving') ? 'savings' : 'expense';
-        categoryMap[t.category] = { planned: 0, spent: 0, nature };
+        categoryMap[normCat] = { planned: normCat === 'Fix bills' ? 200 : 0, spent: 0, nature };
       }
-      categoryMap[t.category].spent += Number(t.amount) || 0;
+      categoryMap[normCat].spent += Number(t.amount) || 0;
     });
 
     return Object.entries(categoryMap).map(([cat, data]) => {
