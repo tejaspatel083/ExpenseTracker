@@ -16,9 +16,13 @@ import {
   ChevronRight,
   GripVertical,
   ChevronUp,
-  RotateCcw
+  RotateCcw,
+  Landmark,
+  ArrowDownRight,
+  ArrowUpRight
 } from 'lucide-react';
 import { formatPaydayLabel } from '../../utils/paycheckCalculator';
+import { ACCOUNT_OPTIONS, AccountOption } from '../../types';
 
 interface SimpleDashboardProps {
   onOpenAddExpense: () => void;
@@ -38,7 +42,8 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
     getCategoryStatuses,
     getMonthlyHistory,
     setSelectedMonth,
-    getPaychecksForMonth
+    getPaychecksForMonth,
+    transactions
   } = useFinance();
 
   const stats = getStats(selectedMonth, selectedScope);
@@ -267,6 +272,105 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
   ];
 
   const donutSlices = pillarSlices.filter(p => p.planned > 0 || totalAlloc === 0);
+
+  // Bank & Payment Accounts Calculation: Inflow (Paychecks) vs Outflow (Expenses)
+  const accountBreakdown = useMemo(() => {
+    // Current month transactions for Tejas
+    const monthTx = transactions.filter(t => t.date.startsWith(selectedMonth) && t.user === 'Tejas');
+    const totalMonthSpent = monthTx.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+    const getBankStyle = (acc: string) => {
+      const a = acc.toLowerCase();
+      if (a.includes('rbc')) {
+        return {
+          brand: 'RBC Royal Bank',
+          type: 'Chequing Account',
+          bgLight: 'bg-blue-50/70 dark:bg-blue-950/20',
+          border: 'border-blue-200/70 dark:border-blue-900/50',
+          badge: 'bg-blue-100/90 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border-blue-200/60 dark:border-blue-800',
+          iconColor: 'text-blue-600 dark:text-blue-400',
+          barColor: 'bg-blue-500'
+        };
+      }
+      if (a.includes('td')) {
+        return {
+          brand: 'TD Bank',
+          type: 'Chequing Account',
+          bgLight: 'bg-emerald-50/70 dark:bg-emerald-950/20',
+          border: 'border-emerald-200/70 dark:border-emerald-900/50',
+          badge: 'bg-emerald-100/90 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border-emerald-200/60 dark:border-emerald-800',
+          iconColor: 'text-emerald-600 dark:text-emerald-400',
+          barColor: 'bg-emerald-500'
+        };
+      }
+      if (a.includes('credit')) {
+        return {
+          brand: 'Scotiabank',
+          type: 'Credit Card',
+          bgLight: 'bg-purple-50/70 dark:bg-purple-950/20',
+          border: 'border-purple-200/70 dark:border-purple-900/50',
+          badge: 'bg-purple-100/90 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border-purple-200/60 dark:border-purple-800',
+          iconColor: 'text-purple-600 dark:text-purple-400',
+          barColor: 'bg-purple-500'
+        };
+      }
+      // Scotiabank chequing or default
+      return {
+        brand: 'Scotiabank',
+        type: 'Chequing Account',
+        bgLight: 'bg-red-50/70 dark:bg-red-950/20',
+        border: 'border-red-200/70 dark:border-red-900/50',
+        badge: 'bg-red-100/90 dark:bg-red-900/40 text-red-700 dark:text-red-300 border-red-200/60 dark:border-red-800',
+        iconColor: 'text-red-600 dark:text-red-400',
+        barColor: 'bg-red-500'
+      };
+    };
+
+    const list = [...ACCOUNT_OPTIONS] as string[];
+    monthTx.forEach(t => {
+      if (t.account && !list.includes(t.account)) list.push(t.account);
+    });
+    activePaychecks.forEach(p => {
+      if (p.account && !list.includes(p.account)) list.push(p.account);
+    });
+
+    const accountsData = list.map(accName => {
+      // Inflow from paychecks directed to this account
+      const checksForAcc = activePaychecks.filter(
+        (p, idx) => (p.account || (idx % 2 === 0 ? 'TD checquing account' : 'Scotiabank checquing account')) === accName
+      );
+      const incomeInflow = checksForAcc.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+      // Outflow from transactions using this account
+      const txsForAcc = monthTx.filter(t => (t.account || 'Scotiabank Credit card') === accName);
+      const expenseOutflow = txsForAcc.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+      const netBalance = Math.round((incomeInflow - expenseOutflow) * 100) / 100;
+      const pctOfTotal = totalMonthSpent > 0 ? (expenseOutflow / totalMonthSpent) * 100 : 0;
+
+      return {
+        account: accName,
+        income: Math.round(incomeInflow * 100) / 100,
+        expense: Math.round(expenseOutflow * 100) / 100,
+        net: netBalance,
+        txCount: txsForAcc.length,
+        paycheckCount: checksForAcc.length,
+        pctOfTotal: Math.round(pctOfTotal * 10) / 10,
+        styles: getBankStyle(accName)
+      };
+    });
+
+    const totalIncome = accountsData.reduce((s, a) => s + a.income, 0);
+    const totalExpenses = accountsData.reduce((s, a) => s + a.expense, 0);
+    const totalNet = Math.round((totalIncome - totalExpenses) * 100) / 100;
+
+    return {
+      accounts: accountsData,
+      totalIncome: Math.round(totalIncome * 100) / 100,
+      totalExpenses: Math.round(totalExpenses * 100) / 100,
+      totalNet
+    };
+  }, [transactions, activePaychecks, selectedMonth]);
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -597,6 +701,120 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
                   <span className="font-mono text-[10px] text-slate-400">
                     {cat.percentage}%
                   </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Bank & Payment Accounts Breakdown */}
+      <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div>
+            <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+              <Landmark className="w-4 h-4 text-emerald-500" />
+              <span>Bank & Payment Accounts Breakdown</span>
+            </h3>
+            <p className="text-xs text-slate-400">
+              Income deposits, spending outflows, and net flow by bank account for this month.
+            </p>
+          </div>
+
+          {/* Quick Grand Total Summary Pill */}
+          <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-200/70 dark:border-slate-700/60 text-xs">
+            <span className="text-slate-500 dark:text-slate-400 font-medium">All Accounts:</span>
+            <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+              +{fmt(accountBreakdown.totalIncome)} In
+            </span>
+            <span className="text-slate-300 dark:text-slate-600">•</span>
+            <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+              -{fmt(accountBreakdown.totalExpenses)} Out
+            </span>
+            <span className="text-slate-300 dark:text-slate-600">•</span>
+            <span className={`font-mono font-bold ${accountBreakdown.totalNet >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+              Net {accountBreakdown.totalNet >= 0 ? '+' : ''}{fmt(accountBreakdown.totalNet)}
+            </span>
+          </div>
+        </div>
+
+        {/* 4 Bank Accounts Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {accountBreakdown.accounts.map(acc => {
+            const isCreditCard = acc.account.toLowerCase().includes('credit');
+            return (
+              <div
+                key={acc.account}
+                className={`p-3.5 rounded-2xl border transition-all ${acc.styles.bgLight} ${acc.styles.border} flex flex-col justify-between space-y-3`}
+              >
+                {/* Account Header */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="font-extrabold text-xs text-slate-900 dark:text-white truncate block">
+                      {acc.account}
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-medium">
+                      {acc.styles.type}
+                    </span>
+                  </div>
+                  <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md border shrink-0 ${acc.styles.badge}`}>
+                    {acc.styles.brand}
+                  </span>
+                </div>
+
+                {/* Inflow & Outflow Numbers */}
+                <div className="space-y-1.5 bg-white/70 dark:bg-slate-900/60 p-2.5 rounded-xl border border-slate-200/50 dark:border-slate-800/50 text-xs">
+                  {/* Income Inflow */}
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                      <ArrowDownRight className="w-3 h-3 text-emerald-500" />
+                      <span>Income In:</span>
+                    </span>
+                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                      +{fmt(acc.income)}
+                    </span>
+                  </div>
+
+                  {/* Expense Outflow */}
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                      <ArrowUpRight className="w-3 h-3 text-rose-500" />
+                      <span>Expenses Out:</span>
+                    </span>
+                    <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                      -{fmt(acc.expense)}
+                    </span>
+                  </div>
+
+                  {/* Net Balance */}
+                  <div className="pt-1 border-t border-slate-200/50 dark:border-slate-800/60 flex items-center justify-between font-bold">
+                    <span className="text-[11px] text-slate-700 dark:text-slate-300">
+                      {isCreditCard ? 'CC Balance:' : 'Net Flow:'}
+                    </span>
+                    <span className={`font-mono text-xs ${
+                      isCreditCard
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : acc.net >= 0
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-rose-600 dark:text-rose-400'
+                    }`}>
+                      {isCreditCard ? `-${fmt(acc.expense)}` : `${acc.net >= 0 ? '+' : ''}${fmt(acc.net)}`}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Progress bar of total expenses and transaction count */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10px] text-slate-400">
+                    <span>{acc.txCount} {acc.txCount === 1 ? 'expense' : 'expenses'}</span>
+                    <span>{acc.pctOfTotal}% of total spend</span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-slate-200/70 dark:bg-slate-700/70 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${acc.styles.barColor}`}
+                      style={{ width: `${Math.min(acc.pctOfTotal, 100)}%` }}
+                    />
+                  </div>
                 </div>
               </div>
             );

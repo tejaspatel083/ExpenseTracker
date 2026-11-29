@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useFinance } from '../../context/FinanceContext';
-import { UserProfileName, PaycheckEntry } from '../../types';
+import { UserProfileName, PaycheckEntry, ACCOUNT_OPTIONS, AccountOption } from '../../types';
 import { formatPaydayLabel } from '../../utils/paycheckCalculator';
 import {
   X,
@@ -48,6 +48,7 @@ export const EditIncomeModal: React.FC<EditIncomeModalProps> = ({
   // Add custom income item state
   const [extraLabel, setExtraLabel] = useState('');
   const [extraAmount, setExtraAmount] = useState('');
+  const [extraAccount, setExtraAccount] = useState<AccountOption>('TD checquing account');
 
   // Extract month year for display
   const [year, monthNum] = selectedMonth.split('-');
@@ -77,6 +78,10 @@ export const EditIncomeModal: React.FC<EditIncomeModalProps> = ({
     setPaycheckList(prev => prev.map(p => (p.id === id ? { ...p, amount: val } : p)));
   };
 
+  const handleUpdatePaycheckAccount = (id: string, newAccount: string) => {
+    setPaycheckList(prev => prev.map(p => (p.id === id ? { ...p, account: newAccount } : p)));
+  };
+
   const handleDeletePaycheck = (id: string) => {
     setPaycheckList(prev => prev.filter(p => p.id !== id));
   };
@@ -91,7 +96,8 @@ export const EditIncomeModal: React.FC<EditIncomeModalProps> = ({
       user: activeUser,
       date: `${selectedMonth}-15`,
       label: extraLabel.trim(),
-      amount: amt
+      amount: amt,
+      account: extraAccount
     };
     setPaycheckList(prev => [...prev, newEntry]);
     setExtraLabel('');
@@ -238,42 +244,60 @@ export const EditIncomeModal: React.FC<EditIncomeModalProps> = ({
                 {paycheckList.map((pay, idx) => (
                   <div
                     key={pay.id}
-                    className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between gap-3"
+                    className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 space-y-2.5"
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 text-[10px] font-black flex items-center justify-center shrink-0">
-                          {idx + 1}
-                        </span>
-                        <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                          {pay.label}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 text-[10px] font-black flex items-center justify-center shrink-0">
+                            {idx + 1}
+                          </span>
+                          <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                            {pay.label}
+                          </span>
+                        </div>
+                        <span className="text-[10px] text-slate-400 ml-6 block font-mono">
+                          {pay.date}
                         </span>
                       </div>
-                      <span className="text-[10px] text-slate-400 ml-6 block font-mono">
-                        {pay.date}
-                      </span>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="relative w-28">
+                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">$</span>
+                          <input
+                            type="number"
+                            step="0.01"
+                            inputMode="decimal"
+                            value={pay.amount || ''}
+                            onChange={e => handleUpdatePaycheckAmount(pay.id, e.target.value)}
+                            placeholder="0.00"
+                            className="w-full pl-6 pr-2 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-bold text-xs text-right text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePaycheck(pay.id)}
+                          className="p-1.5 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <div className="relative w-28">
-                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">$</span>
-                        <input
-                          type="number"
-                          step="0.01"
-                          inputMode="decimal"
-                          value={pay.amount || ''}
-                          onChange={e => handleUpdatePaycheckAmount(pay.id, e.target.value)}
-                          placeholder="0.00"
-                          className="w-full pl-6 pr-2 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-bold text-xs text-right text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeletePaycheck(pay.id)}
-                        className="p-1.5 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                    {/* Account Selector */}
+                    <div className="flex items-center justify-between text-[11px] gap-2 pt-1 border-t border-slate-200/60 dark:border-slate-700/40">
+                      <span className="text-slate-400 font-medium">Deposited to:</span>
+                      <select
+                        value={pay.account || (idx === 0 ? 'TD checquing account' : 'Scotiabank checquing account')}
+                        onChange={e => handleUpdatePaycheckAccount(pay.id, e.target.value)}
+                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-0.5 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                       >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                        {ACCOUNT_OPTIONS.map(acc => (
+                          <option key={acc} value={acc}>
+                            {acc}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
                 ))}
@@ -286,7 +310,7 @@ export const EditIncomeModal: React.FC<EditIncomeModalProps> = ({
             <span className="text-[11px] font-bold text-slate-500 block">
               + Add Extra Variable Income (Bonus, Freelance, Reimbursement)
             </span>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input
                 type="text"
                 placeholder="e.g. Overtime or Bonus"
@@ -294,6 +318,17 @@ export const EditIncomeModal: React.FC<EditIncomeModalProps> = ({
                 onChange={e => setExtraLabel(e.target.value)}
                 className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
               />
+              <select
+                value={extraAccount}
+                onChange={e => setExtraAccount(e.target.value as AccountOption)}
+                className="px-2 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-medium"
+              >
+                {ACCOUNT_OPTIONS.map(acc => (
+                  <option key={acc} value={acc}>
+                    {acc}
+                  </option>
+                ))}
+              </select>
               <div className="flex items-center gap-1.5">
                 <div className="relative flex-1">
                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">$</span>

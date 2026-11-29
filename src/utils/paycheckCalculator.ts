@@ -62,7 +62,8 @@ export function generateDefaultPaychecks(
     user,
     date,
     label: `Paycheck ${idx + 1} (${formatPaydayLabel(date)})`,
-    amount: settings.defaultPaycheckAmount
+    amount: settings.defaultPaycheckAmount,
+    account: idx === 0 ? 'TD checquing account' : 'Scotiabank checquing account'
   }));
 }
 

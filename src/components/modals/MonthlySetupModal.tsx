@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useFinance } from '../../context/FinanceContext';
 import { useAuth } from '../../context/AuthContext';
-import { UserProfileName, CategoryNature, PaycheckEntry } from '../../types';
+import { UserProfileName, CategoryNature, PaycheckEntry, ACCOUNT_OPTIONS, AccountOption } from '../../types';
 import { formatPaydayLabel } from '../../utils/paycheckCalculator';
 import {
   X,
@@ -108,6 +108,10 @@ export const MonthlySetupModal: React.FC<MonthlySetupModalProps> = ({
     setIncomeStr(sum.toFixed(2));
   };
 
+  const handleUpdatePaycheckAccount = (id: string, newAccount: string) => {
+    setUserPaychecks(prev => prev.map(p => (p.id === id ? { ...p, account: newAccount } : p)));
+  };
+
   const handleAddCategory = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCatName.trim()) return;
@@ -211,19 +215,41 @@ export const MonthlySetupModal: React.FC<MonthlySetupModalProps> = ({
                   Every 2nd Thursday Paydays ({userPaychecks.length})
                 </span>
                 {userPaychecks.map((p, idx) => (
-                  <div key={p.id} className="flex items-center justify-between text-xs gap-2">
-                    <span className="font-medium text-slate-700 dark:text-slate-300 truncate">
-                      {p.label}:
-                    </span>
-                    <div className="relative w-28 shrink-0">
-                      <span className="absolute left-2 top-1 text-slate-400 font-bold">$</span>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={p.amount || ''}
-                        onChange={(e) => handleUpdatePaycheck(p.id, e.target.value)}
-                        className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg pl-5 pr-1.5 py-0.5 text-xs font-mono font-bold text-right"
-                      />
+                  <div key={p.id} className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/60 space-y-2">
+                    <div className="flex items-center justify-between text-xs gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 text-[10px] font-black flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
+                          {p.label}
+                        </span>
+                      </div>
+                      <div className="relative w-28 shrink-0">
+                        <span className="absolute left-2 top-1 text-slate-400 font-bold">$</span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={p.amount || ''}
+                          onChange={(e) => handleUpdatePaycheck(p.id, e.target.value)}
+                          className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg pl-5 pr-1.5 py-1 text-xs font-mono font-bold text-right text-slate-900 dark:text-white"
+                        />
+                      </div>
+                    </div>
+                    {/* Account Selector for this Paycheck */}
+                    <div className="flex items-center justify-between text-[11px] gap-2 pt-1 border-t border-slate-200/60 dark:border-slate-700/40">
+                      <span className="text-slate-400 font-medium">Deposited to:</span>
+                      <select
+                        value={p.account || (idx === 0 ? 'TD checquing account' : 'Scotiabank checquing account')}
+                        onChange={(e) => handleUpdatePaycheckAccount(p.id, e.target.value)}
+                        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-0.5 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      >
+                        {ACCOUNT_OPTIONS.map(acc => (
+                          <option key={acc} value={acc}>
+                            {acc}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
                 ))}

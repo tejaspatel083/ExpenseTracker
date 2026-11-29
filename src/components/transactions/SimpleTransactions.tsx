@@ -152,6 +152,27 @@ export const SimpleTransactions: React.FC<SimpleTransactionsProps> = ({
     return filtered.reduce((sum, t) => sum + Number(t.amount || 0), 0);
   }, [filtered]);
 
+  // Total expenses by bank account for current filtered scope
+  const accountTotals = useMemo(() => {
+    const map = new Map<string, { total: number; count: number }>();
+    ACCOUNT_OPTIONS.forEach(acc => map.set(acc, { total: 0, count: 0 }));
+
+    filtered.forEach(t => {
+      const acc = t.account || 'Scotiabank Credit card';
+      const existing = map.get(acc) || { total: 0, count: 0 };
+      map.set(acc, {
+        total: Math.round((existing.total + Number(t.amount || 0)) * 100) / 100,
+        count: existing.count + 1
+      });
+    });
+
+    return Array.from(map.entries()).map(([account, data]) => ({
+      account,
+      total: data.total,
+      count: data.count
+    }));
+  }, [filtered]);
+
   const handleEdit = (tx: SimpleTransaction) => {
     setEditingTx(tx);
     setIsEditModalOpen(true);
@@ -285,6 +306,49 @@ export const SimpleTransactions: React.FC<SimpleTransactionsProps> = ({
               {formatMonthShort(ym)}
             </button>
           ))}
+        </div>
+
+        {/* Spend by Bank Account Quick Pills */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <span className="text-[11px] font-bold text-slate-400 mr-1 flex items-center gap-1">
+            <CreditCard className="w-3 h-3 text-emerald-500" />
+            <span>Spend by Account:</span>
+          </span>
+          {accountTotals.map(item => {
+            const isSelected = accountFilter === item.account;
+            return (
+              <button
+                key={item.account}
+                type="button"
+                onClick={() => setAccountFilter(isSelected ? 'all' : item.account)}
+                className={`text-[11px] px-2.5 py-1 rounded-xl border transition-all flex items-center gap-1.5 ${
+                  isSelected
+                    ? 'bg-emerald-500 text-white border-emerald-500 font-bold shadow-sm'
+                    : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700/60 hover:border-emerald-500'
+                }`}
+                title={`Filter by ${item.account}`}
+              >
+                <span className="font-medium truncate max-w-[150px]">{item.account}</span>
+                <span className={`font-mono font-bold ${isSelected ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
+                  {fmt(item.total)}
+                </span>
+                {item.count > 0 && (
+                  <span className={`text-[9px] px-1 py-0.2 rounded-full ${isSelected ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
+                    {item.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+          {accountFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setAccountFilter('all')}
+              className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold hover:underline ml-1"
+            >
+              Clear Filter
+            </button>
+          )}
         </div>
       </div>
 

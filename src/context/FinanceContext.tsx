@@ -105,6 +105,14 @@ function sanitizeTransactions(list: SimpleTransaction[]): SimpleTransaction[] {
   }));
 }
 
+// Ensures all paychecks have an assigned deposit account
+function sanitizePaychecks(list: PaycheckEntry[]): PaycheckEntry[] {
+  return list.map((p, idx) => ({
+    ...p,
+    account: p.account || (idx % 2 === 0 ? 'TD checquing account' : 'Scotiabank checquing account')
+  }));
+}
+
 export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isSupabaseConnected } = useAuth();
   const [selectedMonth, setSelectedMonth] = useState<string>('2026-11');
@@ -123,7 +131,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const [paychecks, setPaychecks] = useState<PaycheckEntry[]>(() =>
-    safeJsonParse(`${LS_KEY}paychecks`, SEED_PAYCHECKS)
+    sanitizePaychecks(safeJsonParse(`${LS_KEY}paychecks`, SEED_PAYCHECKS))
   );
 
   const [incomeSettings, setIncomeSettings] = useState<Record<UserProfileName, UserIncomeSettings>>(() =>
@@ -171,7 +179,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const getPaychecksForMonth = (month: string, user: UserProfileName): PaycheckEntry[] => {
     const userPaychecks = paychecks.filter(p => p.month === month && p.user === user);
     if (userPaychecks.length > 0) {
-      return userPaychecks;
+      return sanitizePaychecks(userPaychecks);
     }
     // Generate default bi-weekly paychecks for this user
     return generateDefaultPaychecks(month, user, incomeSettings[user] || DEFAULT_INCOME_SETTINGS[user]);
@@ -179,28 +187,43 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Save paychecks for month & user, and auto-sync total income
   const savePaychecks = async (month: string, user: UserProfileName, newPaychecks: PaycheckEntry[]) => {
+    const sanitized = sanitizePaychecks(newPaychecks);
     setPaychecks(prev => {
       const rest = prev.filter(p => !(p.month === month && p.user === user));
-      return [...rest, ...newPaychecks];
+      return [...rest, ...sanitized];
     });
 
     // Auto-update monthly income to the sum of paychecks
-    const totalIncome = newPaychecks.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    const totalIncome = sanitized.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
     await setMonthlyIncome(month, user, totalIncome);
 
     const supabase = getSupabase();
     if (supabase && isSupabaseConnected) {
       try {
         await supabase.from('paychecks').delete().match({ month, user_name: user });
-        const records = newPaychecks.map(p => ({
+        const records = sanitized.map(p => ({
           id: p.id,
           month: p.month,
           user_name: p.user,
           date: p.date,
           label: p.label,
-          amount: p.amount
+          amount: p.amount,
+          account: p.account || 'TD checquing account'
         }));
-        await supabase.from('paychecks').insert(records);
+        try {
+          await supabase.from('paychecks').insert(records);
+        } catch {
+          // Fallback without account column if table schema not updated yet in Supabase
+          const fallback = sanitized.map(p => ({
+            id: p.id,
+            month: p.month,
+            user_name: p.user,
+            date: p.date,
+            label: p.label,
+            amount: p.amount
+          }));
+          await supabase.from('paychecks').insert(fallback);
+        }
       } catch (e) {
         console.error('Supabase error saving paychecks:', e);
       }

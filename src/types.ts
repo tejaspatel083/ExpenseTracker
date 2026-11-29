@@ -34,6 +34,7 @@ export interface PaycheckEntry {
   date: string; // YYYY-MM-DD
   label: string; // e.g. "Paycheck 1 (Thu, Nov 5)"
   amount: number;
+  account?: AccountOption | string;
 }
 
 export interface UserIncomeSettings {

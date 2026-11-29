@@ -11,16 +11,16 @@ export const DEFAULT_INCOME_SETTINGS: Record<UserProfileName, UserIncomeSettings
 
 export const SEED_PAYCHECKS: PaycheckEntry[] = [
   // November 2026
-  { id: 'pay-t-2026-11-1', month: '2026-11', user: 'Tejas', date: '2026-11-05', label: 'Paycheck 1 (Thu, Nov 5)', amount: 2075.57 },
-  { id: 'pay-t-2026-11-2', month: '2026-11', user: 'Tejas', date: '2026-11-19', label: 'Paycheck 2 (Thu, Nov 19)', amount: 2075.57 },
+  { id: 'pay-t-2026-11-1', month: '2026-11', user: 'Tejas', date: '2026-11-05', label: 'Paycheck 1 (Thu, Nov 5)', amount: 2075.57, account: 'TD checquing account' },
+  { id: 'pay-t-2026-11-2', month: '2026-11', user: 'Tejas', date: '2026-11-19', label: 'Paycheck 2 (Thu, Nov 19)', amount: 2075.57, account: 'Scotiabank checquing account' },
 
   // October 2026
-  { id: 'pay-t-2026-10-1', month: '2026-10', user: 'Tejas', date: '2026-10-08', label: 'Paycheck 1 (Thu, Oct 8)', amount: 2075.57 },
-  { id: 'pay-t-2026-10-2', month: '2026-10', user: 'Tejas', date: '2026-10-22', label: 'Paycheck 2 (Thu, Oct 22)', amount: 2075.57 },
+  { id: 'pay-t-2026-10-1', month: '2026-10', user: 'Tejas', date: '2026-10-08', label: 'Paycheck 1 (Thu, Oct 8)', amount: 2075.57, account: 'TD checquing account' },
+  { id: 'pay-t-2026-10-2', month: '2026-10', user: 'Tejas', date: '2026-10-22', label: 'Paycheck 2 (Thu, Oct 22)', amount: 2075.57, account: 'Scotiabank checquing account' },
 
   // September 2026
-  { id: 'pay-t-2026-09-1', month: '2026-09', user: 'Tejas', date: '2026-09-10', label: 'Paycheck 1 (Thu, Sep 10)', amount: 2075.57 },
-  { id: 'pay-t-2026-09-2', month: '2026-09', user: 'Tejas', date: '2026-09-24', label: 'Paycheck 2 (Thu, Sep 24)', amount: 2075.57 }
+  { id: 'pay-t-2026-09-1', month: '2026-09', user: 'Tejas', date: '2026-09-10', label: 'Paycheck 1 (Thu, Sep 10)', amount: 2075.57, account: 'TD checquing account' },
+  { id: 'pay-t-2026-09-2', month: '2026-09', user: 'Tejas', date: '2026-09-24', label: 'Paycheck 2 (Thu, Nov 24)', amount: 2075.57, account: 'Scotiabank checquing account' }
 ];
 
 export const SEED_INCOMES: MonthlyUserIncome[] = [

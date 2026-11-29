@@ -59,8 +59,12 @@ create table if not exists public.paychecks (
   date date not null,
   label text not null,
   amount numeric(12, 2) not null default 0.00 check (amount >= 0),
+  account text,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
+
+-- Backward-compatible column addition for existing deployments
+alter table public.paychecks add column if not exists account text;
 
 -- Enable Row Level Security (RLS)
 alter table public.profiles enable row level security;
