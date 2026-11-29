@@ -182,6 +182,42 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
     return 'expense';
   };
 
+  const getNatureStyles = (nature: 'expense' | 'savings' | 'investment') => {
+    switch (nature) {
+      case 'savings':
+        return {
+          bgLight: 'bg-teal-50/70 dark:bg-teal-950/20',
+          border: 'border-teal-200/60 dark:border-teal-900/40',
+          badge: 'bg-teal-100/80 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800',
+          dot: 'bg-teal-500',
+          text: 'text-teal-700 dark:text-teal-300',
+          progressBar: 'bg-teal-500',
+          label: 'Savings'
+        };
+      case 'investment':
+        return {
+          bgLight: 'bg-indigo-50/70 dark:bg-indigo-950/20',
+          border: 'border-indigo-200/60 dark:border-indigo-900/40',
+          badge: 'bg-indigo-100/80 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800',
+          dot: 'bg-indigo-500',
+          text: 'text-indigo-700 dark:text-indigo-300',
+          progressBar: 'bg-indigo-500',
+          label: 'Investment'
+        };
+      case 'expense':
+      default:
+        return {
+          bgLight: 'bg-rose-50/70 dark:bg-rose-950/20',
+          border: 'border-rose-200/60 dark:border-rose-900/40',
+          badge: 'bg-rose-100/80 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800',
+          dot: 'bg-rose-500',
+          text: 'text-rose-700 dark:text-rose-300',
+          progressBar: 'bg-rose-500',
+          label: 'Expense'
+        };
+    }
+  };
+
   const expenseCategories = categories.filter(c => getCategoryNature(c) === 'expense');
   const savingsCategories = categories.filter(c => getCategoryNature(c) === 'savings');
   const investmentCategories = categories.filter(c => getCategoryNature(c) === 'investment');
@@ -447,6 +483,8 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
           {orderedCategories.map((cat, idx) => {
             const isDragging = draggedIdx === idx;
             const isDragOver = dragOverIdx === idx && draggedIdx !== idx;
+            const nature = getCategoryNature(cat);
+            const styles = getNatureStyles(nature);
 
             return (
               <div
@@ -466,10 +504,8 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
                     : isDragOver
                     ? 'border-2 border-dashed border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 scale-[1.01]'
                     : cat.isOverBudget
-                    ? 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-300 dark:border-rose-900'
-                    : cat.percentage >= 90
-                    ? 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-300 dark:border-amber-800'
-                    : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-700/60'
+                    ? `${styles.bgLight} border-rose-400 dark:border-rose-700 ring-1 ring-rose-400/50`
+                    : `${styles.bgLight} ${styles.border}`
                 }`}
               >
                 {/* Category Header with Grip Handle and Reorder Buttons */}
@@ -484,8 +520,14 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
                       <GripVertical className="w-3.5 h-3.5" />
                     </div>
 
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${styles.dot}`} />
+
                     <span className="font-extrabold text-xs text-slate-900 dark:text-white truncate">
                       {cat.category}
+                    </span>
+
+                    <span className={`text-[9px] px-1.5 py-0.5 font-bold rounded-md shrink-0 ${styles.badge}`}>
+                      {styles.label}
                     </span>
 
                     {/* Move Up/Down Arrow buttons for easy 1-tap reordering */}
@@ -525,16 +567,12 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
                 </div>
 
                 {/* Progress bar */}
-                <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden mb-1.5">
+                <div className="w-full h-2 rounded-full bg-slate-200/80 dark:bg-slate-700/80 overflow-hidden mb-1.5">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
                       cat.isOverBudget
                         ? 'bg-rose-500'
-                        : cat.percentage >= 90
-                        ? 'bg-amber-500'
-                        : cat.percentage >= 75
-                        ? 'bg-yellow-500'
-                        : 'bg-emerald-500'
+                        : styles.progressBar
                     }`}
                     style={{ width: `${Math.min(cat.percentage, 100)}%` }}
                   />
