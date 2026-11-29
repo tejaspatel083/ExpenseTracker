@@ -612,9 +612,9 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
                     : `${styles.bgLight} ${styles.border}`
                 }`}
               >
-                {/* Category Header with Grip Handle and Reorder Buttons */}
-                <div className="flex items-center justify-between mb-1.5">
-                  <div className="flex items-center gap-1.5 min-w-0">
+                {/* Category Header with Full Name, Badge, Grip Handle and Reorder Buttons */}
+                <div className="flex items-center justify-between gap-1.5 mb-2">
+                  <div className="flex items-center gap-1.5 min-w-0 flex-1">
                     {/* Touch / Mouse Drag Grip */}
                     <div
                       onTouchStart={() => handleTouchStart(idx)}
@@ -626,10 +626,12 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
 
                     <span className={`w-2 h-2 rounded-full shrink-0 ${styles.dot}`} />
 
-                    <span className="font-extrabold text-xs text-slate-900 dark:text-white truncate">
+                    <span className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white break-words">
                       {cat.category}
                     </span>
+                  </div>
 
+                  <div className="flex items-center gap-1 shrink-0">
                     <span className={`text-[9px] px-1.5 py-0.5 font-bold rounded-md shrink-0 ${styles.badge}`}>
                       {styles.label}
                     </span>
@@ -664,10 +666,6 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
                       )}
                     </div>
                   </div>
-
-                  <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300 shrink-0">
-                    {fmt(cat.spent)} / {fmt(cat.planned)}
-                  </span>
                 </div>
 
                 {/* Progress bar */}
@@ -682,15 +680,15 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
                   />
                 </div>
 
-                {/* Remaining / Over Budget Warning */}
-                <div className="flex items-center justify-between text-[11px]">
+                {/* Bottom Row: Remaining / Over Budget Warning & Spent / Planned Ratio */}
+                <div className="flex items-center justify-between text-[11px] gap-2 pt-0.5">
                   {cat.isOverBudget ? (
-                    <div className="flex items-center gap-1 font-bold text-rose-600 dark:text-rose-400">
+                    <div className="flex items-center gap-1 font-bold text-rose-600 dark:text-rose-400 min-w-0 truncate">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <span>⚠️ You are over budget by {fmt(cat.overAmount)}</span>
+                      <span className="truncate">Over by {fmt(cat.overAmount)}</span>
                     </div>
                   ) : (
-                    <div className="text-slate-500 dark:text-slate-400">
+                    <div className="text-slate-500 dark:text-slate-400 min-w-0 truncate">
                       <span>Remaining: </span>
                       <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
                         {fmt(cat.remaining)}
@@ -698,8 +696,9 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
                     </div>
                   )}
 
-                  <span className="font-mono text-[10px] text-slate-400">
-                    {cat.percentage}%
+                  {/* Spent / Planned replaces % */}
+                  <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300 shrink-0">
+                    {fmt(cat.spent)} / {fmt(cat.planned)}
                   </span>
                 </div>
               </div>
@@ -896,8 +895,8 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
                     {pillar.items.map(c => {
                       const pctOfPillar = pillar.planned > 0 ? (c.planned / pillar.planned) * 100 : 0;
                       return (
-                        <div key={c.category} className="flex items-center justify-between text-[11px]">
-                          <span className="text-slate-600 dark:text-slate-300 font-medium truncate max-w-[140px]">
+                        <div key={c.category} className="flex items-center justify-between text-[11px] gap-2">
+                          <span className="text-slate-600 dark:text-slate-300 font-medium">
                             {c.category}
                           </span>
                           <span className="font-mono text-slate-700 dark:text-slate-300">
