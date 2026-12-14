@@ -14,6 +14,7 @@ import {
   Sparkles,
   Clock,
   ChevronRight,
+  ChevronLeft,
   GripVertical,
   ChevronUp,
   RotateCcw,
@@ -170,6 +171,14 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
 
   const fmt = (v: number) =>
     new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(v);
+
+  const shiftMonth = (ym: string, delta: number) => {
+    const [yStr, mStr] = ym.split('-');
+    const date = new Date(parseInt(yStr, 10), parseInt(mStr, 10) - 1 + delta, 1);
+    const nextY = date.getFullYear();
+    const nextM = String(date.getMonth() + 1).padStart(2, '0');
+    setSelectedMonth(`${nextY}-${nextM}`);
+  };
 
   // Paychecks for this month (Tejas)
   const activePaychecks = getPaychecksForMonth(selectedMonth, 'Tejas');
@@ -344,9 +353,38 @@ export const SimpleDashboard: React.FC<SimpleDashboardProps> = ({
               Tejas&apos;s Finances
             </span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">
-            {monthName} {year}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2 mt-1.5">
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
+              {monthName} {year}
+            </h2>
+            <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+              <button
+                type="button"
+                onClick={() => shiftMonth(selectedMonth, -1)}
+                className="p-1 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-emerald-600 transition"
+                title="Previous month"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <input
+                type="month"
+                value={selectedMonth}
+                onChange={(e) => {
+                  if (e.target.value) setSelectedMonth(e.target.value);
+                }}
+                className="bg-transparent text-xs font-bold text-slate-800 dark:text-slate-100 px-1.5 py-0.5 focus:outline-none cursor-pointer"
+                aria-label="Select month and year"
+              />
+              <button
+                type="button"
+                onClick={() => shiftMonth(selectedMonth, 1)}
+                className="p-1 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-emerald-600 transition"
+                title="Next month"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Income → Allocate money → Add expenses → Track savings
           </p>
