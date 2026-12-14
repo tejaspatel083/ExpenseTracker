@@ -78,9 +78,13 @@ export const MonthlySetupModal: React.FC<MonthlySetupModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
 
-    if (existingAllocs.length > 0) {
+    const sourceAllocs = existingAllocs.length > 0
+      ? existingAllocs
+      : allocations.filter(a => a.month === '2026-11' && a.user === userToEdit);
+
+    if (sourceAllocs.length > 0) {
       setCategories(
-        existingAllocs.map(a => ({
+        sourceAllocs.map(a => ({
           category: a.category,
           plannedAmount: a.plannedAmount.toString(),
           nature: a.nature

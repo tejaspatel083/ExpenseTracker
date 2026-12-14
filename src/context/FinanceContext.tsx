@@ -368,11 +368,20 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
+  // Get allocations for a month, falling back to November 2026 defaults if not customized yet
+  const getMonthAllocations = (month: string): CategoryAllocation[] => {
+    const exact = allocations.filter(a => a.month === month && a.user === 'Tejas');
+    if (exact.length > 0) return exact;
+    const novAllocs = allocations.filter(a => a.month === '2026-11' && a.user === 'Tejas');
+    if (novAllocs.length > 0) return novAllocs;
+    return SEED_ALLOCATIONS.filter(a => a.month === '2026-11' && a.user === 'Tejas');
+  };
+
   // Calculate Month Summary Stats
   const getStats = (month: string = selectedMonth, _scope: UserViewScope = selectedScope): MonthSummaryStats => {
     const income = monthlyIncomes.find(i => i.month === month && i.user === 'Tejas')?.income || 0;
 
-    const monthAllocs = allocations.filter(a => a.month === month && a.user === 'Tejas');
+    const monthAllocs = getMonthAllocations(month);
 
     const allocated = monthAllocs.reduce((sum, a) => sum + (Number(a.plannedAmount) || 0), 0);
     const plannedSavings = monthAllocs
@@ -421,7 +430,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Calculate Category Statuses (ensures strictly single Fix bills with $200 limit)
   const getCategoryStatuses = (month: string = selectedMonth, _scope: UserViewScope = selectedScope): CategoryStatus[] => {
-    const monthAllocs = allocations.filter(a => a.month === month && a.user === 'Tejas');
+    const monthAllocs = getMonthAllocations(month);
     const monthTx = transactions.filter(t => t.date.startsWith(month) && t.user === 'Tejas');
 
     const categoryMap: Record<string, { planned: number; spent: number; nature: 'expense' | 'investment' | 'savings' }> = {};
