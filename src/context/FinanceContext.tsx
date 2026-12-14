@@ -115,7 +115,10 @@ function sanitizePaychecks(list: PaycheckEntry[]): PaycheckEntry[] {
 
 export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isSupabaseConnected } = useAuth();
-  const [selectedMonth, setSelectedMonth] = useState<string>('2026-11');
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
   const [selectedScope, setSelectedScope] = useState<UserViewScope>('Tejas');
 
   const [monthlyIncomes, setMonthlyIncomes] = useState<MonthlyUserIncome[]>(() =>
