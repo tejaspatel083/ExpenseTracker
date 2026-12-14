@@ -479,23 +479,32 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
   };
 
-  // History table rows (June to November 2026 from user's Google Sheet)
+  // History table rows: 6 months ending at selectedMonth (or latest active month)
   const getMonthlyHistory = (scope: UserViewScope = selectedScope): MonthlyHistoryRow[] => {
-    const months = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
-    const labels: Record<string, string> = {
-      '2026-06': 'June 2026',
-      '2026-07': 'July 2026',
-      '2026-08': 'August 2026',
-      '2026-09': 'September 2026',
-      '2026-10': 'October 2026',
-      '2026-11': 'November 2026'
-    };
+    const monthNames = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+
+    const [yStr, mStr] = selectedMonth.split('-');
+    const baseYear = parseInt(yStr, 10) || 2026;
+    const baseMonth = parseInt(mStr, 10) || 11;
+
+    const months: string[] = [];
+    for (let offset = -5; offset <= 0; offset++) {
+      const d = new Date(baseYear, baseMonth - 1 + offset, 1);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      months.push(`${y}-${m}`);
+    }
 
     return months.map(m => {
+      const [yr, mo] = m.split('-');
+      const monthLabel = `${monthNames[parseInt(mo, 10) - 1] || mo} ${yr}`;
       const stats = getStats(m, scope);
       return {
         month: m,
-        monthLabel: labels[m] || m,
+        monthLabel,
         income: stats.income,
         expenses: stats.actualExpenses,
         investment: stats.actualInvestments,
