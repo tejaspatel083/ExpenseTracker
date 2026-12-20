@@ -46,6 +46,7 @@ export interface UserIncomeSettings {
 
 export const ACCOUNT_OPTIONS = [
   'Scotiabank Credit card',
+  'TD Credit card',
   'TD checquing account',
   'RBC cheqing',
   'Scotiabank chequing account'
